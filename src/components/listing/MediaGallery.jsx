@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ListingVideo from './ListingVideo.jsx';
 
 export default function MediaGallery({ media, requestedIndex = 0 }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -19,9 +20,7 @@ export default function MediaGallery({ media, requestedIndex = 0 }) {
     <div className="media-gallery">
       <div className="active-media">
         {active.type === 'video' ? (
-          <video controls preload="metadata" poster={active.poster || undefined}>
-            <source src={active.src} />
-          </video>
+          <ListingVideo key={active.src} item={active} />
         ) : (
           <img src={active.src} alt={active.alt} />
         )}

@@ -1,0 +1,59 @@
+name: WildCard DEV Universal CI
+
+on:
+  push:
+    branches-ignore:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  universal-ci:
+    name: Universal CI (build, tests, exact SHA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+
+      - name: Verify checked-out commit
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --no-package-lock
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run and verify tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify_tap() {
+            awk '
+              /^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$/ {
+                count[$2]++; value[$2]=$3
+              }
+              END {
+                split("tests pass fail cancelled skipped todo", keys, " ")
+                for (i in keys) if (count[keys[i]] != 1) exit 1
+                if (value["tests"] < 1 || value["pass"] != value["tests"] ||
+                    value["fail"] || value["cancelled"] || value["skipped"] || value["todo"]) exit 1
+              }' "$1"
+          }
+          node --test --test-reporter=tap | tee "$RUNNER_TEMP/office-tests.tap"
+          verify_tap "$RUNNER_TEMP/office-tests.tap"
